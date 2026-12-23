@@ -1,0 +1,19 @@
+[package]
+name = "sublime-bench"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+libc = "0.2"
+sublime-sketch = { path = ".." }
+
+[dev-dependencies]
+criterion = { version = "0.7", default-features = false }
+
+# Same code generation as the product's own release profile.
+[profile.release]
+debug = 1
+
+# Kept apart from the product, which has no dependencies.
+[workspace]

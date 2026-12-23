@@ -1,0 +1,24 @@
+// The product's own modules, compiled into this crate so that the parts can
+// be measured. Included at the crate root.
+#[path = "../../src/address.rs"]
+mod address;
+#[path = "../../src/config.rs"]
+mod config;
+#[path = "../../src/error.rs"]
+mod error;
+#[path = "../../src/memory.rs"]
+mod memory;
+#[path = "../../src/schedule.rs"]
+mod schedule;
+#[path = "../../src/sketch.rs"]
+mod sketch;
+#[path = "../../src/stats.rs"]
+mod stats;
+#[path = "../../src/vale/mod.rs"]
+mod vale;
+#[path = "../../src/validate.rs"]
+mod validate;
+pub use config::{Config, Growth, Mode};
+pub use error::Error;
+pub use sketch::SublimeCms;
+pub use stats::Stats;

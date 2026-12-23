@@ -1,0 +1,19 @@
+[package]
+name = "sublime-sketch"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+description = "Expandable Count-Min Sketch with packed variable-length counters"
+readme = "CRATE.md"
+include = ["/src/**/*.rs", "/CRATE.md", "/Cargo.toml", "/Cargo.lock"]
+
+[lib]
+name = "sublime"
+
+[profile.release]
+debug = 1
+
+# Overflow checks and debug assertions stay on; only the bit loops get faster.
+[profile.test]
+opt-level = 2

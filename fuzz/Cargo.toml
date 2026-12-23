@@ -1,0 +1,29 @@
+[package]
+name = "sublime-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+sublime-sketch = { path = ".." }
+
+[[bin]]
+name = "codec"
+path = "fuzz_targets/codec.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "transitions"
+path = "fuzz_targets/transitions.rs"
+test = false
+doc = false
+bench = false
+
+# Kept apart from the product, which has no dependencies.
+[workspace]

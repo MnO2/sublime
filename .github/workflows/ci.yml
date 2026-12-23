@@ -1,0 +1,54 @@
+# Written before the repository existed on any host. It has never run; treat it
+# as untested until the first green run. Action versions are not pinned to
+# commits yet, do that when the repository is created.
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: always
+jobs:
+  candidate:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: rustc -Vv && uname -a
+      - run: ./scripts/check.sh candidate
+      - run: ./scripts/replay.sh
+      - run: ./scripts/soak.sh
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.85 --profile minimal
+      - run: cargo +1.85 test --locked --lib --test contract --test memory
+  miri:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [x86_64-unknown-linux-gnu, s390x-unknown-linux-gnu, i686-unknown-linux-gnu]
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly --profile minimal --component miri,rust-src
+      - run: JOBS=4 ./scripts/miri.sh ${{ matrix.target }}
+  fuzz:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target: [codec, transitions]
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly --profile minimal
+      - run: cargo install cargo-fuzz --version 0.13.2 --locked
+      - run: cargo +nightly fuzz run ${{ matrix.target }} -- -max_total_time=120 -max_len=1024 -timeout=10

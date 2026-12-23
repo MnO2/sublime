@@ -1,0 +1,5 @@
+/target/
+/lean/.lake/
+/results/
+/traces/
+.DS_Store

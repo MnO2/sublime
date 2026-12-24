@@ -323,7 +323,7 @@ fn random_config(seed: u64) -> Config {
 /// Phases of net growth and net removal over changing sets of keys.
 fn random_ops(config: Config, seed: u64, steps: usize) -> Vec<Op> {
     let mut rng = Rng::new(seed ^ 0x50a4);
-    // Keys that share the first 64 cells of row 0, so tails become likely.
+    // Keys that share the first 16 cells of row 0, so tails become likely.
     let crowded: Vec<u64> = (0..)
         .filter(|&key| slot(key, config.seed, 0, 1 << 20) % config.width < 16)
         .take(64)

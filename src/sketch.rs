@@ -93,8 +93,9 @@ impl SublimeCms {
     ///
     /// The sketch cannot check this. Removing an absent key may fail, but it
     /// may also succeed by lowering counters of other keys, whose estimates
-    /// can then be too small until the sketch is cleared. Never delete a key
-    /// because its estimate is positive.
+    /// can then be too small until the sketch is cleared. With a growing table
+    /// it can also block later deletions of keys that are present. Never delete
+    /// a key because its estimate is positive.
     ///
     /// Removing the last item returns the sketch to its initial state,
     /// statistics included.
@@ -103,7 +104,9 @@ impl SublimeCms {
     ///
     /// [`Error::DeleteDisabled`] in [`Mode::InsertOnly`].
     /// [`Error::Underflow`] if the sketch is empty or the key cannot be
-    /// present. [`Error::Allocation`] if a contraction or the reset needs
+    /// present. [`Error::WrongDeletion`] if the table has to contract and
+    /// cannot, because an earlier deletion named an absent key. That is not
+    /// always noticed. [`Error::Allocation`] if a contraction or the reset needs
     /// memory that is not available.
     ///
     /// ```

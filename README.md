@@ -15,7 +15,7 @@ cd ~/Develop/sublime
 |./scripts/soak.sh|100 seeds × 10⁵ 混合操作，失敗自動縮短並存檔|
 |./scripts/miri.sh [target…]|核心測試，可指定大端序與 32 位元目標。需 nightly|
 |cd fuzz && cargo +nightly fuzz run codec 或 transitions|需 cargo-fuzz|
-|python3 scripts/mutants.py|植入 55 個錯誤，確認測試抓得到。逾時另列，不算抓到|
+|python3 scripts/mutants.py|植入 58 個錯誤，確認測試抓得到。逾時另列，不算抓到|
 |python3 scripts/measure.py|完整量測，寫入 results/|
 |./scripts/release_check.sh|發行預檢，不發布|
 

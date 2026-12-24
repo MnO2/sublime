@@ -8,7 +8,7 @@
 |M3|完成，2026-12-22。|
 |M4|完成，2026-12-22。|
 |M5|完成，2026-12-22。|
-|M6|完成，2026-12-22。CI 設定已寫但從未執行。|
+|M6|完成，2026-12-22。CI 設定已推送，執行結果尚未查看。|
 |M7|完成，2026-12-22。公開資料集、外部 sketch、x86_64 未測。|
 |M8|完成，2026-12-22。只做本機預檢，授權未定，未發布。|
 
@@ -141,9 +141,20 @@
 - 修正：在 git 儲存庫中，cargo 會在發行包多放一個 `.cargo_vcs_info.json`，release_check.sh 的白名單因此失敗。已加入該檔，內容只有 commit 編號；多放其他檔案仍會擋下，在副本中驗證過。
 - CI 由第一次推送觸發，寫下這段時還沒有結果。
 
+## 誤刪後的縮容與 CI 版本　2026-12-24
+
+- 修正一：誤刪之後，合法刪除可能在縮容門檻全部被拒絕，錯誤卻說是該 key 不存在（D26）。新增公開錯誤 `WrongDeletion`，折回時先合併再扣掉此次刪除，據此分辨是先前的誤刪還是 key 不存在。狀態不變的保證照舊，恢復方法是 `clear()`。
+- 修正二：Rust 1.100 的 Clippy 新增 `chunks_exact_to_as_chunks`，fuzz/fuzz_targets/transitions.rs 因此在 `-D warnings` 下失敗。CI 每次安裝最新的 stable，本機是 1.97，所以本機看不出來。已改用 `as_chunks`，CI 的 candidate 工作固定用 1.97.0。以 1.100.1 對 fuzz/ 執行 Clippy 確認修正前失敗、修正後通過，根目錄與 bench/ 原本就通過。1.100.1 沒有安裝 rustfmt，格式只在 1.97.0 檢查過。
+- 修正三：`measure.py --repeat` 中途失敗時，舊的 CSV 還在，manifest 裡對應的紀錄卻已換掉。現在全部成功才一起取代。以假的執行檔在副本中驗證：第二步失敗時整個資料夾逐位元組不變，成功時紀錄與 CSV 都正確。`source_sha256` 另納入 bench/Cargo.toml，所以舊資料夾的 `--micro` 會因雜湊不同而拒絕。
+- 清理：docs/02 §5 的列和規定改成與 D21 一致，soak.rs 與 measure.py 各一處註解改正，ci.yml 刪去過時的說明。
+- 測試：新增兩項並擴充一項，`damage_is_not_blamed_on_the_key_at_hand` 修正前失敗。突變由 55 增為 58 個，其中一個舊突變換成四個。
+- Lean：沒有更動，理由見 lean/REFINEMENT.md。
+- 驗證：`check.sh candidate` exit 0，`cargo +1.85 test` 全過，`replay.sh` 一致，完整 soak 無失敗，`release_check.sh` exit 0，突變 58/58、逾時 0 個。fuzz codec 與 transitions 各 46 秒，14.9 萬與 1.0 萬次，無失敗，當時機器負載很高，次數比上次少。Miri 在 aarch64-apple-darwin、s390x、i686 各 60 項全過，另 18 項由測試自行標記略過。
+- 沒有重測時間與準確度。縮容每格少一次比較，其他路徑不變。
+
 ## 最終驗證　2026-12-23
 
-表內各項都在歸零路徑修正後的源碼上重跑過。仍未驗的是 CI、x86_64 與 Linux 實機、公開資料集和外部 sketch。docs/08 採用 `results/20261223-scattered-seeds`，14 個步驟全部 exit 0，含微基準。量測後產品多了 `Config::seed` 的 rustdoc 與歸零路徑的修正，所以 manifest 的 product_sha256 與現在的源碼不同，`--repeat` 會因此拒絕在這一輪上重跑。
+表內各項都在歸零路徑修正後的源碼上重跑過，之後的變更與結果見上一節。仍未驗的是 CI、x86_64 與 Linux 實機、公開資料集和外部 sketch。docs/08 採用 `results/20261223-scattered-seeds`，14 個步驟全部 exit 0，含微基準。量測後產品多了 `Config::seed` 的 rustdoc 與歸零路徑的修正，所以 manifest 的 product_sha256 與現在的源碼不同，`--repeat` 會因此拒絕在這一輪上重跑。
 
 - 低估 0 件。以下時間來自調校時機修正當時的比較：更新時間為前一版的 0.988 倍，對照組為 0.995 倍。
 - 含擴容的那次更新由 882 降為 351 µs，含縮容的由 470 降為 193 µs。
@@ -164,5 +175,5 @@
 
 1. 縮短 Linear 的停頓。調校與擴容都一次重建整層，百萬筆時約 110 ms。候選做法是分批重建，但會增加狀態與證明的負擔。
 2. 權利人決定授權與是否發布。
-3. 查看 CI 首次執行的結果並修正，把 action 釘到 commit，補上 x86_64 與 Linux 實機。
+3. 推送後查看 CI 的結果，把 action 釘到 commit，補上 x86_64 與 Linux 實機。
 4. 取得公開資料集並確認使用條款後，補論文實驗 1 與 4。

@@ -447,9 +447,93 @@ fn illegal_deletions_stay_contained() {
             if result.is_err() {
                 assert_eq!(logical(&s), before);
             }
+            // The table is blamed only if it shows, whatever the key.
+            if result == Err(Error::WrongDeletion) {
+                assert_eq!(s.validate(), Err(Error::Invariant));
+            }
             let _ = (s.estimate(key), s.validate());
         }
         s.clear().unwrap();
+        s.validate().unwrap();
+    }
+}
+
+/// Twenty keys in a table of 16 counters and one more that doubled it. No
+/// other key shares the counter of key 0, which comes first.
+fn just_expanded() -> (SublimeCms, Vec<u64>) {
+    let at = |key| oracle::slot(key, 7, 0, 16);
+    let mut s = SublimeCms::new(turnstile(16, 1, Growth::Linear { first: 20 })).unwrap();
+    let keys: Vec<u64> = (0..)
+        .filter(|&key| key == 0 || at(key) != at(0))
+        .take(21)
+        .collect();
+    keys.iter().for_each(|&key| s.insert(key).unwrap());
+    assert_eq!(s.width(), 32);
+    (s, keys)
+}
+
+/// Removes the newest keys until the next deletion has to contract the table.
+fn shrink(s: &mut SublimeCms, keys: &mut Vec<u64>) {
+    while s.total() > 10 {
+        s.remove_known(keys.pop().unwrap()).unwrap();
+    }
+    assert_eq!(s.width(), 32);
+}
+
+/// A key that `just_expanded` does not insert. In the wide table it shares the
+/// counter of key 0, or the copy of that counter in the other half.
+fn stranger(copy: bool) -> u64 {
+    let at = |key| oracle::slot(key, 7, 0, 32);
+    let wanted = at(0) ^ if copy { 16 } else { 0 };
+    (1000..).find(|&key| at(key) == wanted).unwrap()
+}
+
+/// A wrong deletion can make contractions impossible. The deletions after it
+/// must not claim that their own keys are absent.
+#[test]
+fn damage_is_not_blamed_on_the_key_at_hand() {
+    let (mut s, mut keys) = just_expanded();
+    // Both copies of the only item in a counter are taken away.
+    for copy in [false, true] {
+        s.remove_known(stranger(copy)).unwrap();
+    }
+    shrink(&mut s, &mut keys);
+    assert_eq!(s.validate(), Err(Error::Invariant));
+    let before = logical(&s);
+    for &key in &keys[1..] {
+        assert_eq!(s.remove_known(key), Err(Error::WrongDeletion));
+        assert_eq!(logical(&s), before);
+    }
+    // Everything that needs no contraction goes on.
+    s.insert(keys[1]).unwrap();
+    s.remove_known(keys[1]).unwrap();
+    assert_eq!(s.remove_known(keys[1]), Err(Error::WrongDeletion));
+    s.clear().unwrap();
+    s.insert(5).unwrap();
+    s.remove_known(5).unwrap();
+    s.validate().unwrap();
+}
+
+/// Without damage, a contraction is only refused because of the key.
+#[test]
+fn contractions_refuse_absent_keys() {
+    for reinserted in [false, true] {
+        let (mut s, mut keys) = just_expanded();
+        // The copy that the expansion made of key 0 stays behind. An item next
+        // to it survives the merge, so that only the wide counter tells.
+        if reinserted {
+            s.insert(stranger(true)).unwrap();
+        }
+        s.remove_known(0).unwrap();
+        shrink(&mut s, &mut keys);
+        s.validate().unwrap();
+        let absent = stranger(!reinserted);
+        assert_eq!(s.estimate(absent), u64::from(!reinserted));
+        let before = logical(&s);
+        assert_eq!(s.remove_known(absent), Err(Error::Underflow));
+        assert_eq!(logical(&s), before);
+        s.remove_known(keys[1]).unwrap();
+        assert_eq!(s.width(), 16);
         s.validate().unwrap();
     }
 }

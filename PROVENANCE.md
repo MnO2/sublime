@@ -16,7 +16,7 @@
 |模組|日期|設計依據|測試來源|
 |---|---|---|---|
 |src/address.rs|2026-12-22|docs/02 §1 的公式，SplitMix64 公開混合式（公有領域）。測試用其狀態 0 的首個公開輸出值。|自撰|
-|src/schedule.rs、sketch.rs、validate.rs|2026-12-22|docs/01、02 §2、§5。validate 的精確列和（D21）與歸零時不清整張表（D25）為本案自行推導。|自撰，加 harness 契約|
+|src/schedule.rs、sketch.rs、validate.rs|2026-12-22|docs/01、02 §2、§5。validate 的精確列和（D21）與歸零時不清整張表（D25）為本案自行推導。縮容時分辨先前的誤刪與不存在的 key（D26）亦同。|自撰，加 harness 契約|
 |src/config.rs、error.rs、memory.rs|2026-12-22|docs/01|自撰|
 |src/testing|2026-12-22|docs/02 §2 的事件模型、docs/04。xorshift64* 依公開公式。|自撰|
 |src/vale/{bits,layout,trits,arena,mod,tune}.rs、stats.rs|2026-12-22|docs/02 §3–§4。chunk 位元配置取自該節。三進位表由 `const fn` 依定義產生並有測試。rank/select 用標準的 popcount 與最低位元清除，未照抄任何實作。局部進借位為本案自行推導。提早調校與預留成長空間（D20）、調校時機與縮容後不預留（D23）為本案自行設計，依據只有本案的量測。|自撰|

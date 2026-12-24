@@ -12,7 +12,7 @@ src/{lib,config,address,schedule,sketch,validate}.rs 與 src/vale/{mod,layout,bi
 
 - 新增前先 checked N+1。若 N+1>T_j 則在新的 2w 層把每個 row 整列接上自己，B[r,i]=A[r,i mod w]，再以新寬度對每列各加一。Turnstile 將 A 凍結入 history，InsertOnly 直接捨棄 A。先建新層且完成此次寫入再 commit。若 Layout 不同，逐格轉碼，不可連同每列 padding 整塊複製。
 - 刪除先用舊寬度作每列減一。若新 N=0 直接重設，結果須等同新建，作法見 decisions D25。否則 j>0 且新 N < floor((T_(j−1)+T_(j−2))/2) 才縮，定義 T_−1=0。門檻相等不縮；合法單位更新最多一層。例 w0=16、first=64，65 擴到 32，257 擴到 64，160 仍 64，159 回 32，32 仍 32，31 回 16。
-- 令 P 是最近一次擴容時凍結的父層。每個父格以 child[i]+child[i+w_parent]−P[i] 還原，兩個 child 為已套用此次刪除的邏輯值。用 u128 先加，檢查非負及可轉 u64。P=7、左=9、右=6 時得 8。相加會重算，取平均也會錯。縮容時先在新層計算並驗證，成功才同時移除 active 與最近的 P。更早的快照不動。
+- 令 P 是最近一次擴容時凍結的父層。每個父格以 child[i]+child[i+w_parent]−P[i] 還原，再扣掉此次刪除。用 u128 先加，檢查非負及可轉 u64。先合併再扣掉此次刪除：合併本身為負表示先前有誤刪，回 WrongDeletion；只有扣掉之後不足才是此 key 不存在，回 Underflow，見 decisions D26。P=7、左=9、右=6 時得 8。相加會重算，取平均也會錯。縮容時先在新層計算並驗證，成功才同時移除 active 與最近的 P。更早的快照不動。
 - 普通更新先檢查整批 d 個目標及可用容量，再套用，預備好所有會新分配的尾陣列或替代 chunk，避免只改部分 row。跨層時透過對舊陣列的唯讀虛擬減一產生縮容結果。若 active 或任一凍結投影可能超過 u64，採保守上限，每次從清空後累計成功 insert 次數，達 u64::MAX 即拒絕新的新增，清空後重置。計數器每格最多含這麼多次新增。自動調校視為獨立 best effort，失敗保留已成功的更新並增加 skips，不得回 Err 誘導呼叫者重試。
 
 ### 能說明刪除的模型
@@ -43,6 +43,6 @@ src/{lib,config,address,schedule,sketch,validate}.rs 與 src/vale/{mod,layout,bi
 
 ## 5　validate 與未來擴充
 
-檢查 N、寬與層數關係、合法 threshold、padding、mode、bitmap、pool 正規性、每個 arena ID 唯一有效、free list 互斥、metadata 與統計。將 active 虛擬折回歷史每層，檢查不下溢。N=0 要全空，非空每列和至少 N，用 u128 累加。不可要求 row sum=N。InsertOnly 不保留歷史，Turnstile 所有歷史的邏輯格合計少於 active 格數，但 bytes 受 layout 影響。
+檢查 N、寬與層數關係、合法 threshold、padding、mode、bitmap、pool 正規性、每個 arena ID 唯一有效、free list 互斥、metadata 與統計。將 active 虛擬折回歷史每層，檢查不下溢。N=0 要全空。每列和要等於由 N、層數與模式推出的精確值，用 u128 累加，推導見 decisions D21。擴容後當前層的列和大於 N，不可直接要求 row sum=N。InsertOnly 不保留歷史，Turnstile 所有歷史的邏輯格合計少於 active 格數，但 bytes 受 layout 影響。
 
 首版不做 merge。未來 InsertOnly 可將同 seed、depth 的較小表抬升後逐格相加，須另定合併後 schedule。Turnstile 不可只合併當前格再假裝有歷史。CS 另設型別與有符號 VALE、獨立方向、median、F₂/AMS 成長，MG 另設具 key 的表與扣減模型。這些不列入 v1 驗收。

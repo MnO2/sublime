@@ -306,7 +306,7 @@ fn unsharing_uses_wide_intermediates() {
     assert_eq!(unshare(9, 6, 7), Ok(8));
     assert_eq!(unshare(u64::MAX, u64::MAX, u64::MAX), Ok(u64::MAX));
     assert_eq!(unshare(u64::MAX, 5, 5), Ok(u64::MAX));
-    assert_eq!(unshare(3, 0, 4), Err(Error::Underflow));
+    assert_eq!(unshare(3, 0, 4), Err(Error::WrongDeletion));
     assert_eq!(unshare(u64::MAX, 1, 0), Err(Error::Invariant));
 }
 

@@ -42,9 +42,9 @@ fuzz_target!(|data: &[u8]| {
     let mut sketch = SublimeCms::new(config).unwrap();
     let mut dense = Dense::new(shape);
     let mut truth = BTreeMap::<u64, u64>::new();
-    for op in ops.chunks_exact(2) {
-        let key = u64::from(op[1]);
-        match op[0] {
+    for &[code, key] in ops.as_chunks::<2>().0 {
+        let key = u64::from(key);
+        match code {
             // Bursts reach large counters within a short input.
             burst @ 0..=127 => {
                 for _ in 0..=burst / 4 {

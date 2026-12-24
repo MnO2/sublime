@@ -435,21 +435,27 @@ impl Level {
     /// Undoes [`doubled`](Self::doubled) while keeping the updates applied
     /// since. `parent` is the level frozen at that time and `removed` names
     /// counters of `self` to be read as one less than stored.
+    ///
+    /// Merging before subtracting tells the two reasons for a refusal apart:
+    /// [`Error::WrongDeletion`] if the counters did not fit together to begin
+    /// with, [`Error::Underflow`] if only this removal is one too many.
     pub(crate) fn folded(&self, parent: &Self, removed: &Slots) -> Result<Self, Error> {
         let width = parent.width;
         let mut builder = Builder::new(width, self.depth, parent.layout)?;
         let (mut left, mut right) = (Reader::new(self), Reader::new(self));
         let mut shared = Reader::new(parent);
         for (row, &gone) in removed.as_slice().iter().enumerate() {
-            let less = |value: u64, slot: usize| {
-                value
-                    .checked_sub(u64::from(slot == gone))
-                    .ok_or(Error::Underflow)
-            };
             for slot in 0..width {
-                let a = less(left.get(row, slot)?, slot)?;
-                let b = less(right.get(row, slot + width)?, slot + width)?;
-                builder.push(unshare(a, b, shared.get(row, slot)?)?)?;
+                let (a, b) = (left.get(row, slot)?, right.get(row, slot + width)?);
+                let mut merged = unshare(a, b, shared.get(row, slot)?)?;
+                if slot == gone % width {
+                    let hit = if gone < width { a } else { b };
+                    if hit == 0 || merged == 0 {
+                        return Err(Error::Underflow);
+                    }
+                    merged -= 1;
+                }
+                builder.push(merged)?;
             }
         }
         builder.finish()
@@ -494,11 +500,12 @@ impl Level {
     }
 }
 
-/// Merges two descendants, removing the copy that expansion had added.
+/// Merges two descendants, removing the copy that expansion had added. Only
+/// wrong deletions can have taken more than was there without it.
 pub(crate) fn unshare(left: u64, right: u64, shared: u64) -> Result<u64, Error> {
     let value = (u128::from(left) + u128::from(right))
         .checked_sub(u128::from(shared))
-        .ok_or(Error::Underflow)?;
+        .ok_or(Error::WrongDeletion)?;
     u64::try_from(value).map_err(|_| Error::Invariant)
 }
 

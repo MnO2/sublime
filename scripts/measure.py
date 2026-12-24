@@ -44,7 +44,7 @@ def product_hash():
 
 def source_hash():
     return hash_files([*(ROOT / "src").rglob("*.rs"), *(BENCH / "src").rglob("*"), *(BENCH / "examples").rglob("*"),
-                       ROOT / "Cargo.toml", BENCH / "Cargo.lock"])
+                       ROOT / "Cargo.toml", BENCH / "Cargo.toml", BENCH / "Cargo.lock"])
 
 
 def hash_files(files):
@@ -87,18 +87,46 @@ def processes(plan, part):
     return [(part, [part, *arguments, plan["threads"]])]
 
 
-def step(out, info, name, command, target, header=None):
-    """Runs one part and appends its CSV output to `target`."""
+def save(out, info):
+    (out / "manifest.json").write_text(json.dumps(info, indent=1, ensure_ascii=False) + "\n")
+
+
+def run(out, name, command, target, header=None):
+    """Runs one part, appends its CSV output to `target` and describes the run."""
     before = os.getloadavg()[0]
     result = subprocess.run([str(c) for c in command], capture_output=True, text=True)
     with open(out / target, "a") as f:
         if header and f.tell() == 0:
             f.write(header + "\n")
         f.write(result.stdout)
-    info["steps"].append({"name": name, "exit": result.returncode, "load_before": round(before, 1),
-                          "load_after": round(os.getloadavg()[0], 1), "error": result.stderr[-2000:]})
-    (out / "manifest.json").write_text(json.dumps(info, indent=1, ensure_ascii=False) + "\n")
     print(f"{name}: exit {result.returncode}, load {before:.0f}", flush=True)
+    return {"name": name, "exit": result.returncode, "load_before": round(before, 1),
+            "load_after": round(os.getloadavg()[0], 1), "error": result.stderr[-2000:]}
+
+
+def step(out, info, *arguments):
+    """Runs one part and records it at once, so that an interrupted run can be read."""
+    info["steps"].append(run(out, *arguments))
+    save(out, info)
+
+
+def repeat(out, info, part):
+    """Replaces one CSV and its steps. If anything fails, both stay as they were."""
+    fresh, steps = out / f"{part}.new.csv", []
+    fresh.unlink(missing_ok=True)
+    try:
+        for name, arguments in processes(info["plan"], part):
+            done = run(out, name, [BIN, *arguments], fresh.name, text(BIN, "header").splitlines()[0])
+            if done["exit"]:
+                raise SystemExit(f"{name} failed, nothing was replaced: {done['error']}")
+            done["repeated"] = {"source_sha256": source_hash(),
+                                "at": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
+            steps.append(done)
+        fresh.replace(out / f"{part}.csv")
+    finally:
+        fresh.unlink(missing_ok=True)
+    info["steps"] = [s for s in info["steps"] if s["name"].split()[0] != part] + steps
+    save(out, info)
 
 
 def memory(out, info, header, n):
@@ -143,7 +171,7 @@ def micro(out, info):
         (out / "micro.csv").write_text("\n".join(rows) + "\n")
         print(f"micro process {process + 1}/5", flush=True)
     info["steps"].append({"name": "micro", "exit": 0})
-    (out / "manifest.json").write_text(json.dumps(info, indent=1, ensure_ascii=False) + "\n")
+    save(out, info)
 
 
 def load(path):
@@ -154,7 +182,7 @@ def load(path):
 
 
 def interval(values):
-    """Mean of process medians with a 95% t interval, or a plain number."""
+    """Median over processes with the half width of a 95% t interval, or a plain number."""
     if len(values) < 2:
         return f"{values[0]:.1f}"
     t = {2: 12.706, 3: 4.303, 4: 3.182, 5: 2.776}.get(len(values), 1.96)
@@ -317,21 +345,10 @@ def main():
         micro(out, info)
         return report(out)
     if args.repeat:
-        part = args.repeat
         info = json.loads((out / "manifest.json").read_text())
         if info["product_sha256"] != product_hash():
             raise SystemExit("the crate changed since this run started")
-        fresh = out / f"{part}.new.csv"
-        fresh.unlink(missing_ok=True)
-        info["steps"] = [s for s in info["steps"] if s["name"].split()[0] != part]
-        for name, arguments in processes(info["plan"], part):
-            step(out, info, name, [BIN, *arguments], fresh.name, text(BIN, "header").splitlines()[0])
-            if info["steps"][-1]["exit"]:
-                raise SystemExit(info["steps"][-1]["error"])
-            info["steps"][-1]["repeated"] = {"source_sha256": source_hash(),
-                                             "at": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
-        fresh.replace(out / f"{part}.csv")
-        (out / "manifest.json").write_text(json.dumps(info, indent=1, ensure_ascii=False) + "\n")
+        repeat(out, info, args.repeat)
         return report(out)
     out.mkdir(parents=True)
     part = 10 if args.quick else 1

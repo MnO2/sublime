@@ -1,6 +1,4 @@
-# Written before the repository existed on any host. It has never run; treat it
-# as untested until the first green run. Action versions are not pinned to
-# commits yet, do that when the repository is created.
+# Action versions are not pinned to commits yet.
 name: ci
 on: [push, pull_request]
 permissions:
@@ -16,7 +14,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+      # Fixed, because new Clippy lints are errors here. Before raising it, run
+      # ./scripts/check.sh candidate with the new version.
+      - run: rustup toolchain install 1.97.0 --profile minimal --component rustfmt,clippy && rustup default 1.97.0
       - name: Install Lean
         run: |
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh

@@ -9,7 +9,7 @@ Lean 證的是模型。Rust 原始碼到模型的對應靠人工對照、測試�
 |Level::doubled|Row.lift|w0>0|shows_lift|逐格比對兩個 oracle|記憶體配置|
 |Level::increment、decrement|Row.bump|無|shows_bump|同上|同上|
 |Level::folded|Row.fold|level≠0|frozen_projection、shows_fold|同上，含反覆擴縮|同上|
-|SublimeCms::insert、remove_known|step、run|LegalOps|reachable、row_ge_true、estimate_ge_true|窮舉、churn、contract|錯誤路徑、同時套用刪除與折回的虛擬減一|
+|SublimeCms::insert、remove_known|step、run|LegalOps|reachable、row_ge_true、estimate_ge_true|窮舉、churn、contract|錯誤路徑；Rust 先折回再減一，模型先減一再折回，兩者在合法流中相等只有推導與測試（D26）|
 |多列共用 N 與寬度|每列各跑一份 run|無|rows_agree|逐列比對|無|
 |inserted 上限|State.inserted|LegalOps|counter_le_epoch_inserts|epoch_budget_is_enforced_and_reset|u64::MAX 拒絕分支只有測試|
 |最後一筆刪除、clear|State.empty|total≤1|reset_zero、empty_reads_zero；第 0 層改用減一（D25）見 last_delete_zeroes|thresholds_are_exact_for_every_policy、dropping_the_last_item_forgets_tails、wrong_deletions_leave_nothing_in_an_empty_sketch|配置失敗；誤刪後的歸零只有測試|
@@ -36,3 +36,5 @@ Lean 證的是模型。Rust 原始碼到模型的對應靠人工對照、測試�
 M7、M8 沒有更動 Lean 與對應的 Rust 介面。M7 期間修正了 `Level::step` 在配置失敗時的暫存釋放，邏輯狀態不受影響，`error_preserves_state` 的對應不變。
 
 審查修正（D21、D22）、調校時機的修正（D23）與 seed 修正（D24，只改 bench 與 rustdoc，鍵映射不變）同樣沒有更動 Lean。歸零路徑的修正（D25）新增一條定理 `last_delete_zeroes`：模型仍把最後一筆刪除定義為 `State.empty`，該定理說明在第 0 層減一會得到同一個列狀態。它談的是邏輯計數器，chunk 的編碼與新建相同只有測試。`estimate` 改為逐列計址，取的格與最小值不變，仍對應 `estimate_ge_true`。
+
+誤刪後縮容的修正（D26）沒有更動 Lean。模型的前提是合法流，此時折回後該 key 的格必定大於零，減一與折回的先後不影響結果。`WrongDeletion` 只出現在前提已被違反之後，不在定理範圍。
